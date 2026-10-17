@@ -1,0 +1,52 @@
+{
+  "task": "informative",
+  "model": "mmd_informative_weighted",
+  "labels": [
+    "informative",
+    "not_informative"
+  ],
+  "train_minutes": 47.75082717736562,
+  "macro_f1": 0.7770232997618683,
+  "accuracy": 0.8042020563254358,
+  "report": {
+    "informative": {
+      "precision": 0.9174964438122333,
+      "recall": 0.8002481389578163,
+      "f1-score": 0.8548707753479126,
+      "support": 1612.0
+    },
+    "not_informative": {
+      "precision": 0.6125150421179302,
+      "recall": 0.8144,
+      "f1-score": 0.6991758241758241,
+      "support": 625.0
+    },
+    "accuracy": 0.8042020563254358,
+    "macro avg": {
+      "precision": 0.7650057429650817,
+      "recall": 0.8073240694789081,
+      "f1-score": 0.7770232997618683,
+      "support": 2237.0
+    },
+    "weighted avg": {
+      "precision": 0.8322870669418981,
+      "recall": 0.8042020563254358,
+      "f1-score": 0.8113708448684511,
+      "support": 2237.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      1290,
+      322
+    ],
+    [
+      116,
+      509
+    ]
+  ],
+  "prediction_counts": {
+    "informative": 1406,
+    "not_informative": 831
+  }
+}

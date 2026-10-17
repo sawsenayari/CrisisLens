@@ -1,0 +1,33 @@
+﻿# Environnement Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Bases de données locales
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Modèles IA et checkpoints
+models/
+runs/
+runs_*/
+checkpoints/
+*.safetensors
+*.pt
+*.pth
+
+# Datasets locaux
+data/
+
+# Caches et secrets Streamlit
+.pytest_cache/
+.mypy_cache/
+.streamlit/secrets.toml

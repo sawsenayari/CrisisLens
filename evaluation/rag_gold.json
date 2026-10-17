@@ -1,0 +1,7 @@
+
+[
+ {"q": "L'eau monte dans ma rue, que faire ?", "source": "ready_flood.pdf", "keywords": ["higher ground", "evacuate"], "multi_chunk": false},
+ {"q": "Un câble électrique est tombé dans l'eau de la rue inondée", "source": "ready_flood.pdf", "keywords": ["power line", "electric"], "multi_chunk": true},
+ {"q": "Un feu de forêt approche de mon village, quand partir ?", "source": "fema_wildfire.pdf", "keywords": ["evacuat", "leave early"], "multi_chunk": false},
+ {"q": "Que faire pendant un tremblement de terre à l'intérieur ?", "source": "redcross_earthquake.pdf", "keywords": ["drop", "cover", "hold"], "multi_chunk": false}
+]

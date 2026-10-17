@@ -1,0 +1,67 @@
+{
+  "task": "damage",
+  "model": "mmd_damage_weighted",
+  "labels": [
+    "little_or_no_damage",
+    "mild_damage",
+    "severe_damage"
+  ],
+  "train_minutes": 17.412745797634123,
+  "macro_f1": 0.5084025498808065,
+  "accuracy": 0.5652173913043478,
+  "report": {
+    "little_or_no_damage": {
+      "precision": 0.45121951219512196,
+      "recall": 0.5211267605633803,
+      "f1-score": 0.48366013071895425,
+      "support": 71.0
+    },
+    "mild_damage": {
+      "precision": 0.3170731707317073,
+      "recall": 0.4126984126984127,
+      "f1-score": 0.3586206896551724,
+      "support": 126.0
+    },
+    "severe_damage": {
+      "precision": 0.7420494699646644,
+      "recall": 0.6325301204819277,
+      "f1-score": 0.6829268292682927,
+      "support": 332.0
+    },
+    "accuracy": 0.5652173913043478,
+    "macro avg": {
+      "precision": 0.5034473842971646,
+      "recall": 0.5221184312479069,
+      "f1-score": 0.5084025498808065,
+      "support": 529.0
+    },
+    "weighted avg": {
+      "precision": 0.6017924932066491,
+      "recall": 0.5652173913043478,
+      "f1-score": 0.5789372088746138,
+      "support": 529.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      37,
+      18,
+      16
+    ],
+    [
+      17,
+      52,
+      57
+    ],
+    [
+      28,
+      94,
+      210
+    ]
+  ],
+  "prediction_counts": {
+    "little_or_no_damage": 82,
+    "mild_damage": 164,
+    "severe_damage": 283
+  }
+}
