@@ -1,5 +1,7 @@
 # CrisisLens
 
+CrisisLens is a local-first application for organizing and prioritizing emergency reports. Operators can submit text, photos, voice recordings, or a combination. CrisisLens transcribes audio locally, checks for likely duplicate reports, retrieves source-cited guidance from its emergency-document corpus, and recommends an urgency level and response team. A React dashboard presents incidents and evidence for human review; FastAPI, Ollama, and SQLite power the local processing and storage, while n8n handles report and alert workflows. CrisisLens supports operator decisions—it does not dispatch responders or contact emergency services.
+
 ## Requirements
 
 - Python 3.12 and pip
