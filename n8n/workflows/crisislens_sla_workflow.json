@@ -1,0 +1,153 @@
+{
+  "name": "CrisisLens - SLA Escalation Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Schedule Trigger (5 min)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 200]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "crisislens-sla",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2",
+      "name": "Manual Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 400],
+      "webhookId": "crisislens-sla-webhook"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8000/pending",
+        "qs": {
+          "parameters": [
+            {
+              "name": "minutes",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "3",
+      "name": "Fetch Pending Reports",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const slaLimits = { 5: 5, 4: 10, 3: 30, 2: 60, 1: 120 };\nconst pending = $input.first().json.pending || [];\nconst overdue = [];\n\nfor (const report of pending) {\n  const limit = slaLimits[report.urgency] || 60;\n  if (report.age_min >= limit) {\n    overdue.push({\n      json: {\n        ...report,\n        limit_min: limit,\n        is_late: true\n      }\n    });\n  }\n}\n\nreturn overdue;"
+      },
+      "id": "4",
+      "name": "Filter Overdue by SLA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "crisislens@local.test",
+        "toEmail": "alerts@local.test",
+        "subject": "=⏰ [Validation en retard] CrisisLens #{{ $json.id }} (U{{ $json.urgency }})",
+        "emailFormat": "text",
+        "text": "=Le signalement #{{ $json.id }} attend une validation depuis {{ $json.age_min }} minutes (délai cible : {{ $json.limit_min }} min).\n\nUrgence : U{{ $json.urgency }}\nÉquipe : {{ $json.team }}\nDanger : {{ $json.hazard }}\nRésumé : {{ $json.summary }}\n\nAction requise : Rendez-vous sur le tableau de bord CrisisLens (onglet Validation humaine) pour traiter ce dossier sans délai."
+      },
+      "id": "5",
+      "name": "Send Overdue Alert Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [940, 260]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, overdue_count: $items().length, items: $items().map(i => i.json) }) }}",
+        "options": {}
+      },
+      "id": "6",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 440]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (5 min)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Pending Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Pending Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Pending Reports": {
+      "main": [
+        [
+          {
+            "node": "Filter Overdue by SLA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Overdue by SLA": {
+      "main": [
+        [
+          {
+            "node": "Send Overdue Alert Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

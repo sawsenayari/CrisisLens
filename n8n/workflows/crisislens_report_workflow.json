@@ -1,0 +1,181 @@
+{
+  "name": "CrisisLens - Intake & Dispatch Webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "crisislens",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryData": true
+        }
+      },
+      "id": "1",
+      "name": "Incoming Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "crisislens-report-webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/report_json",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 1200000,
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "2",
+      "name": "Forward to CrisisLens API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "3",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [700, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.duplicate }}",
+              "value2": false
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "Not Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [700, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.dispatch?.urgency || 0 }}",
+              "operation": "largerEqual",
+              "value2": 3
+            }
+          ]
+        }
+      },
+      "id": "5",
+      "name": "Urgent Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 400]
+    },
+    {
+      "parameters": {
+        "fromEmail": "crisislens@local.test",
+        "toEmail": "alerts@local.test",
+        "subject": "={{ ($json.dispatch.urgency >= 4 ? '🚨 [Pré-alerte équipe]' : '⚠ [Alerte grave]') + ' CrisisLens #' + $json.id }}",
+        "emailFormat": "text",
+        "text": "=Signalement #{{ $json.id }}\nUrgence: U{{ $json.dispatch.urgency }} - Équipe: {{ $json.dispatch.team }}\nDanger: {{ $json.intake.hazard_type }}\nRésumé: {{ $json.intake.summary_fr }}\nStatut: {{ $json.status }}\n\nMessage citoyen:\n{{ $json.transcript }}\n\nRaisonnement:\n{{ $json.dispatch.reasoning_fr }}"
+      },
+      "id": "6",
+      "name": "Send Email Alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1160, 380]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const item = $input.first();\nconst body = item.json.body || item.json;\nconst binaries = item.binary || {};\nconst entries = Object.entries(binaries);\nconst imageEntry = entries.find(([name, file]) => name.toLowerCase().includes('image') || (file.mimeType || '').startsWith('image/'));\nconst audioEntry = entries.find(([name, file]) => name.toLowerCase().includes('audio') || (file.mimeType || '').startsWith('audio/') || /\\.(ogg|oga|mp3|wav|m4a|webm|flac)$/i.test(file.fileName || ''));\nconst asBase64 = async entry => entry ? (await this.helpers.getBinaryDataBuffer(0, entry[0])).toString('base64') : null;\nconst audioName = audioEntry?.[1]?.fileName || '';\nconst audioExt = audioName.includes('.') ? audioName.split('.').pop().toLowerCase() : 'ogg';\nreturn [{ json: { text: body.text || '', chat_id: body.chat_id || 'n8n', image_b64: await asBase64(imageEntry), audio_b64: await asBase64(audioEntry), audio_ext: audioExt } }];"
+      },
+      "id": "7",
+      "name": "Prepare Text and Evidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    }
+  ],
+  "connections": {
+    "Incoming Webhook": {
+      "main": [
+        [
+          {
+            "node": "Prepare Text and Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Text and Evidence": {
+      "main": [
+        [
+          {
+            "node": "Forward to CrisisLens API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forward to CrisisLens API": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Not Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Urgent Alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Urgent Alert?": {
+      "main": [
+        [
+          {
+            "node": "Send Email Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

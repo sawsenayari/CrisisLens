@@ -1,0 +1,34 @@
+{
+  "fixed": {
+    "Recall@1": 0.562,
+    "Recall@3": 0.812,
+    "Recall@5": 0.938,
+    "MRR": 0.719,
+    "seconds_per_query": 0.66,
+    "queries": 16
+  },
+  "structure": {
+    "Recall@1": 0.688,
+    "Recall@3": 0.75,
+    "Recall@5": 0.938,
+    "MRR": 0.759,
+    "seconds_per_query": 0.27,
+    "queries": 16
+  },
+  "subchunk": {
+    "Recall@1": 0.688,
+    "Recall@3": 0.875,
+    "Recall@5": 0.875,
+    "MRR": 0.76,
+    "seconds_per_query": 0.22,
+    "queries": 16
+  },
+  "advanced": {
+    "Recall@1": 0.375,
+    "Recall@3": 0.562,
+    "Recall@5": 0.812,
+    "MRR": 0.511,
+    "seconds_per_query": 2.81,
+    "queries": 16
+  }
+}

@@ -1,7 +1,20 @@
 ﻿# Environnement Python
-.venv/
+.venv*/
+frontend/node_modules/
+frontend/dist/
+frontend/.env.local
+frontend/.env.*.local
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+*.aux
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
 
 # Secrets
 .env
@@ -28,6 +41,4 @@ checkpoints/
 data/
 
 # Caches et secrets Streamlit
-.pytest_cache/
-.mypy_cache/
 .streamlit/secrets.toml

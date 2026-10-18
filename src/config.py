@@ -9,11 +9,7 @@ DATA, CORPUS, MODELS, EVAL = ROOT/"data", ROOT/"corpus", ROOT/"models", ROOT/"ev
 for p in (DATA, CORPUS, MODELS, EVAL): p.mkdir(exist_ok=True)
 DB = Path(os.getenv("CRISISLENS_DB", ROOT/"crisislens.db"))
 
-PROVIDER = os.getenv("LLM_PROVIDER", "gemini")
-GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
-GEMINI_FALLBACKS = [m.strip() for m in os.getenv("GEMINI_FALLBACKS", "").split(",") if m.strip()]
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma3:4b")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:latest")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 LITE = os.getenv("LITE_MODE", "0") == "1"
 SC_VOTES = 1 if LITE else int(os.getenv("SC_VOTES", "3"))

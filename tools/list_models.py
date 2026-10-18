@@ -1,9 +1,11 @@
-# tools/list_models.py
-import os, requests
+"""List models available on the local Ollama server."""
+import os
+
+import requests
 from dotenv import load_dotenv
+
 load_dotenv()
-r = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
-                 headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, params={"pageSize": 200}, timeout=30).json()
-for m in r.get("models", []):
-    if "generateContent" in m.get("supportedGenerationMethods", []):
-        print(m["name"].replace("models/", ""))
+response = requests.get(os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/") + "/api/tags", timeout=10)
+response.raise_for_status()
+for model in response.json().get("models", []):
+    print(model["name"])

@@ -1,7 +1,18 @@
-
 [
- {"q": "L'eau monte dans ma rue, que faire ?", "source": "ready_flood.pdf", "keywords": ["higher ground", "evacuate"], "multi_chunk": false},
- {"q": "Un câble électrique est tombé dans l'eau de la rue inondée", "source": "ready_flood.pdf", "keywords": ["power line", "electric"], "multi_chunk": true},
- {"q": "Un feu de forêt approche de mon village, quand partir ?", "source": "fema_wildfire.pdf", "keywords": ["evacuat", "leave early"], "multi_chunk": false},
- {"q": "Que faire pendant un tremblement de terre à l'intérieur ?", "source": "redcross_earthquake.pdf", "keywords": ["drop", "cover", "hold"], "multi_chunk": false}
+  {"q":"Comment réagir à une alerte tornade ou un message d'urgence ?","source":"Alertes et avertissement multi-risques.pdf","keywords":["tornado","watch","alerts"],"multi_chunk":false},
+  {"q":"Quelles sont les 12 actions de préparation avant une catastrophe ?","source":"Alertes et avertissement multi-risques.pdf","keywords":["12 ways to prepare","drills"],"multi_chunk":false},
+  {"q":"How to organize community-based disaster risk reduction and early warning?","source":"CBDRR-Manual-ENG-WEB.pdf","keywords":["community","disaster risk reduction","early warning"],"multi_chunk":true},
+  {"q":"What is the process for vulnerability and capacity assessment at community level?","source":"CBDRR-Manual-ENG-WEB.pdf","keywords":["vulnerability","capacity","assessment"],"multi_chunk":false},
+  {"q":"What are WHO internal procedures for grading public health emergencies?","source":"EMERGENCY RESPONSE FRAMEWORK Internal WHO procedures.pdf","keywords":["emergency response framework","procedures","grading"],"multi_chunk":false},
+  {"q":"How does WHO incident management system operate during a crisis?","source":"EMERGENCY RESPONSE FRAMEWORK Internal WHO procedures.pdf","keywords":["incident management","who","leadership"],"multi_chunk":false},
+  {"q":"Que faire pendant les secousses d'un tremblement de terre à la maison ?","source":"fema_b-526-eq-safety-checklist.pdf","keywords":["earthquake safety checklist","protect"],"multi_chunk":false},
+  {"q":"Comment sécuriser sa maison contre les séismes et les chutes d'objets ?","source":"fema_b-526-eq-safety-checklist.pdf","keywords":["earthquake","hazard","checklist"],"multi_chunk":false},
+  {"q":"Quelles sont les normes minimales d'approvisionnement en eau potable en situation de crise ?","source":"Normes humanitaires generales.pdf","keywords":["water supply","sanitation","hygiene"],"multi_chunk":true},
+  {"q":"Quels sont les principes de protection et la charte humanitaire Sphere ?","source":"Normes humanitaires generales.pdf","keywords":["humanitarian charter","protection principles"],"multi_chunk":false},
+  {"q":"Comment réagir en cas d'attaque ou tireur actif dans un bâtiment public ?","source":"Preparation aux catastrophes.pdf","keywords":["active shooter","fight","safe"],"multi_chunk":false},
+  {"q":"Comment se préparer aux pannes d'électricité prolongées lors d'une catastrophe ?","source":"Preparation aux catastrophes.pdf","keywords":["power","prepared","hazard"],"multi_chunk":false},
+  {"q":"Comment préparer un kit de fournitures d'urgence citoyen ?","source":"Preparation aux urgences generale.pdf","keywords":["ready.gov","prepare","disasters"],"multi_chunk":false},
+  {"q":"Quelles mesures prendre face à une cyberattaque perturbant les infrastructures ?","source":"Preparation aux urgences generale.pdf","keywords":["cyberattack","power outage"],"multi_chunk":false},
+  {"q":"Quelle est la surface couverte minimale requise par personne dans un abri d'urgence ?","source":"Sphere-Handbook-2018-Shelter-Settlement.pdf","keywords":["shelter","living space","settlement"],"multi_chunk":false},
+  {"q":"Quelles sont les exigences d'aménagement et d'articles ménagers pour les abris humanitaires ?","source":"Sphere-Handbook-2018-Shelter-Settlement.pdf","keywords":["household items","settlement planning","shelter"],"multi_chunk":false}
 ]

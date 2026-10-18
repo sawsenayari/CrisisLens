@@ -1,0 +1,153 @@
+{
+  "name": "CrisisLens - Surge Detection Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Schedule Trigger (10 min)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 200]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "crisislens-surge",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2",
+      "name": "Manual Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 400],
+      "webhookId": "crisislens-surge-webhook"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8000/stats",
+        "qs": {
+          "parameters": [
+            {
+              "name": "minutes",
+              "value": "30"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": false,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "3",
+      "name": "Fetch Recent Stats (30 min)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const surgeThresholds = { total: 4, urgent: 2, duplicates: 2 };\nconst data = $input.first().json;\nconst byHazard = data.by_hazard || {};\nconst spikes = [];\n\nfor (const [hazard, counts] of Object.entries(byHazard)) {\n  const isSpike = counts.total >= surgeThresholds.total ||\n                  counts.urgent >= surgeThresholds.urgent ||\n                  counts.duplicates >= surgeThresholds.duplicates;\n  if (isSpike) {\n    spikes.push({\n      json: {\n        hazard,\n        counts,\n        minutes: data.minutes,\n        pending: data.pending,\n        thresholds: surgeThresholds\n      }\n    });\n  }\n}\n\nreturn spikes;"
+      },
+      "id": "4",
+      "name": "Evaluate Surge Thresholds",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "crisislens@local.test",
+        "toEmail": "alerts@local.test",
+        "subject": "=📈 [Pic d'activité] CrisisLens - Alerte {{ $json.hazard }}",
+        "emailFormat": "text",
+        "text": "=Un pic d'activité inhabituel a été détecté sur les {{ $json.minutes }} dernières minutes pour le danger : {{ $json.hazard }}.\n\nStatistiques récentes :\n- Total signalements : {{ $json.counts.total }} (seuil : {{ $json.thresholds.total }})\n- Urgences majeures (U>=4) : {{ $json.counts.urgent }} (seuil : {{ $json.thresholds.urgent }})\n- Doublons signalés : {{ $json.counts.duplicates }} (seuil : {{ $json.thresholds.duplicates }})\n- Urgence maximale : U{{ $json.counts.max_urgency }}\n- Total dossiers en attente globale : {{ $json.pending }}\n\nAction recommandée : Renforcer les effectifs de coordination et de terrain sur ce secteur."
+      },
+      "id": "5",
+      "name": "Send Surge Alert Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [940, 260]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, surge_count: $items().length, spikes: $items().map(i => i.json) }) }}",
+        "options": {}
+      },
+      "id": "6",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 440]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (10 min)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Recent Stats (30 min)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Recent Stats (30 min)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Recent Stats (30 min)": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Surge Thresholds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Surge Thresholds": {
+      "main": [
+        [
+          {
+            "node": "Send Surge Alert Email",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

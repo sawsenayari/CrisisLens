@@ -81,11 +81,19 @@ def dispatch_step(user_prompt):
     if votes < len(outs): d.needs_human_review = True
     return d
 
-def run_report(text="", image=None, audio_path=None, chat_id=""):
+def run_report(text="", image=None, audio_path=None, chat_id="", audio_bytes=None, audio_name=""):
     t0, lang = time.time(), None
+    transcription_status, transcription_error = ("none", None)
     if audio_path:
         from .voice import transcribe
-        tr, lang = transcribe(audio_path); text = (text + " " + tr).strip()
+        try:
+            tr, lang = transcribe(audio_path, audio_name)
+            text = (text + " " + tr).strip()
+            transcription_status = "completed"
+        except Exception as exc:
+            transcription_status, transcription_error = "failed", str(exc)[:500]
+            if not text:
+                raise ValueError(f"Transcription audio impossible : {transcription_error}") from exc
     if not text and not image: raise ValueError("Signalement vide : texte, photo ou vocal requis.")
     low = text.lower()
     media = mime(image) if image else "image/jpeg"
@@ -119,12 +127,14 @@ def run_report(text="", image=None, audio_path=None, chat_id=""):
             disp.needs_human_review = True                          # humain dans la boucle
     status = "duplicate" if dup_of else ("pending_review" if disp.needs_human_review else "auto")
     lat = time.time() - t0
-    cur = store.w("INSERT INTO reports(ts,chat_id,raw_text,lang,img_hash,emb,intake,verif,protocol,dispatch,is_dup,status,image,latency)"
-                  " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    cur = store.w("INSERT INTO reports(ts,chat_id,raw_text,lang,img_hash,emb,intake,verif,protocol,dispatch,is_dup,status,image,latency,audio,audio_name,transcription_status,transcription_error)"
+                  " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                   (time.time(), chat_id, text, lang, ihash, emb.tobytes() if emb is not None else b"",
                    intake.model_dump_json(), ver.model_dump_json(), proto.model_dump_json(), disp.model_dump_json(),
-                   int(bool(dup_of)), status, image, lat))
+                   int(bool(dup_of)), status, image, lat, audio_bytes, audio_name,
+                   transcription_status, transcription_error))
     return {"id": cur.lastrowid, "transcript": text, "status": status, "duplicate": bool(dup_of),
+            "transcription_status": transcription_status, "transcription_error": transcription_error,
             "intake": intake.model_dump(), "verification": ver.model_dump(), "protocol": proto.model_dump(),
             "dispatch": disp.model_dump(), "rag_verdict": verdict, "latency_s": round(lat, 1)}
 

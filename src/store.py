@@ -43,6 +43,10 @@ CREATE TABLE IF NOT EXISTS reports (
     review_comment TEXT,
     reviewed_at REAL,
     ai_urgency INTEGER
+    ,audio BLOB
+    ,audio_name TEXT
+    ,transcription_status TEXT DEFAULT 'none'
+    ,transcription_error TEXT
 )
 """)
 
@@ -57,6 +61,10 @@ migrations = {
     "review_comment": "TEXT",
     "reviewed_at": "REAL",
     "ai_urgency": "INTEGER",
+    "audio": "BLOB",
+    "audio_name": "TEXT",
+    "transcription_status": "TEXT DEFAULT 'none'",
+    "transcription_error": "TEXT",
 }
 
 for column, definition in migrations.items():

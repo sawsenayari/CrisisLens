@@ -4,7 +4,7 @@ from PIL import Image
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import f1_score
 from transformers import CLIPModel, CLIPProcessor
-from .data_prep import load_mmd_humanitarian
+from .data_prep import load_mmd
 
 dev = "cuda" if torch.cuda.is_available() else "cpu"
 clip = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").to(dev).eval()
@@ -22,9 +22,9 @@ def embed(df, bs=64):
     n = lambda z: torch.nn.functional.normalize(torch.cat(z), dim=-1).numpy()
     return n(T), n(I)
 
-d = load_mmd_humanitarian()
+d = load_mmd(task="humanitarian")
 Ttr, Itr = embed(d["train"]); Tte, Ite = embed(d["test"])
-ytr, yte = d["train"]["label"].values, d["test"]["label"].values
+ytr, yte = d["train"]["label_text"].values, d["test"]["label_text"].values
 
 for name, Xtr, Xte in [("texte seul", Ttr, Tte), ("image seule", Itr, Ite),
                        ("fusion (concat)", np.hstack([Ttr, Itr]), np.hstack([Tte, Ite]))]:

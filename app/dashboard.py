@@ -1,5 +1,5 @@
 # app/dashboard.py   —   streamlit run app/dashboard.py
-import json, os, re, sys, time
+import json, mimetypes, os, re, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pandas as pd, plotly.express as px, requests, streamlit as st
@@ -9,6 +9,7 @@ from src import store
 API = os.getenv("API_URL", "http://localhost:8000")
 N8N = os.getenv("N8N_URL", "http://localhost:5678")
 MAILPIT = os.getenv("MAILPIT_URL", "http://localhost:8025")
+MAILPIT_ENABLED = os.getenv("MAILPIT_ENABLED", "0") == "1"
 
 # Ces seuils doivent rester identiques à ceux des workflows n8n ② et ③
 SLA = {5: 5, 4: 10, 3: 30, 2: 60, 1: 120}                 # minutes d'attente tolérées par niveau d'urgence
@@ -63,10 +64,14 @@ def ping(url):
 
 @st.cache_data(ttl=10)
 def services():
-    return {"API CrisisLens": ping(f"{API}/health"), "n8n": ping(f"{N8N}/healthz"),
-            "Boîte mail (Mailpit)": ping(f"{MAILPIT}/api/v1/info")}
+    result = {"API CrisisLens": ping(f"{API}/health"), "n8n": ping(f"{N8N}/healthz")}
+    if MAILPIT_ENABLED:
+        result["Boîte mail (Mailpit)"] = ping(f"{MAILPIT}/api/v1/info")
+    return result
 
 def mail_fetch():
+    if not MAILPIT_ENABLED:
+        return None
     try:
         r = requests.get(f"{MAILPIT}/api/v1/messages", params={"limit": 500}, timeout=4)
         return r.json().get("messages", [])
@@ -77,6 +82,8 @@ def mail_fetch():
 def mail_list(): return mail_fetch()
 
 def mail_html(mid):
+    if not MAILPIT_ENABLED:
+        return ""
     try: return requests.get(f"{MAILPIT}/api/v1/message/{mid}", timeout=5).json().get("HTML", "")
     except Exception: return ""
 
@@ -90,6 +97,12 @@ def alerts_for(rid, msgs):
 
 def when(iso):
     return pd.to_datetime(iso, utc=True).tz_convert("Africa/Tunis").strftime("%d/%m %H:%M:%S")
+
+def transcription_label(status, error=None):
+    labels = {"completed": "✅ transcription terminée", "failed": "❌ transcription échouée",
+              "pending": "⏳ transcription en cours", "none": "— aucun audio"}
+    label = labels.get(status or "none", status or "—")
+    return f"{label} · {error}" if status == "failed" and error else label
 
 def trigger(path, demo=False):
     try:
@@ -116,7 +129,7 @@ def send_report(text, img, aud, via_n8n):
     if img: files["image"] = (img.name, img.getvalue(), img.type)
     if aud: files["audio"] = (aud.name, aud.getvalue(), aud.type or "audio/ogg")
     url = f"{N8N}/webhook/crisislens" if via_n8n else f"{API}/report"
-    return requests.post(url, data={"text": text, "chat_id": "dashboard"}, files=files or None, timeout=900)
+    return requests.post(url, data={"text": text, "chat_id": "dashboard"}, files=files or None, timeout=1200)
 
 # ---------------------------------------------------------------- calculs locaux (mêmes règles que n8n)
 def pending_list():
@@ -142,7 +155,8 @@ def surge_stats(minutes=SURGE_MIN):
 
 @st.cache_data(ttl=4)
 def load():
-    df = pd.read_sql("SELECT id, ts, raw_text, intake, verif, protocol, dispatch, is_dup, status, latency "
+    df = pd.read_sql("SELECT id, ts, raw_text, intake, verif, protocol, dispatch, is_dup, status, latency, "
+                     "image, audio, audio_name, transcription_status, transcription_error "
                      "FROM reports ORDER BY ts DESC", store.db)
     if df.empty: return df
     for k in ("intake", "verif", "protocol", "dispatch"): df[k] = df[k].apply(json.loads)
@@ -156,7 +170,8 @@ with st.sidebar:
     st.header("⚙️ Paramètres")
     via_n8n = st.checkbox("Envoyer les signalements via n8n (alertes email)", value=True)
     if st.button("🔄 Actualiser"): st.cache_data.clear(); st.rerun()
-    st.caption(f"API : {API}\n\nn8n : {N8N}\n\nBoîte mail : {MAILPIT}")
+    mail_label = MAILPIT if MAILPIT_ENABLED else "SMTP configuré dans n8n"
+    st.caption(f"API : {API}\n\nn8n : {N8N}\n\nAlertes : {mail_label}")
 
 # ---------------------------------------------------------------- en-tête, KPI, bandeau d'alerte
 df, msgs, pend, surge = load(), mail_list(), pending_list(), surge_stats()
@@ -196,11 +211,17 @@ with t1:
                       "rejected": "❌ rejeté"}.get(r.status, r.status)
             n_mail = len(alerts_for(int(r.id), msgs))
             mail_tag = f' · ✉️ {n_mail} alerte(s)' if n_mail else ""
+            evidence_tags = []
+            if r.image is not None: evidence_tags.append("📷 photo")
+            if r.audio is not None:
+                evidence_tags.append("🎤 audio")
+                evidence_tags.append(transcription_label(r.transcription_status, r.transcription_error))
+            evidence_html = f'<br><span class="meta">{" · ".join(evidence_tags)}</span>' if evidence_tags else ""
             st.markdown(f"""<div class="card" style="--c:{c}"><span class="badge">U{r.urgency} · {LAB[r.urgency]}</span>
             <b>{r.team.upper()}</b> {ICON.get(r.hazard, '')} {HAZ_FR.get(r.hazard, r.hazard)}
             <span class="meta">&nbsp;#{r.id} · {r.time:%d/%m %H:%M} · {st_tag}{mail_tag}</span><br>
             {r.intake['summary_fr']}<br>{''.join(f'<span class="tag">{h}</span>' for h in r.intake['visible_hazards'][:5])}
-            </div>""", unsafe_allow_html=True)
+            {evidence_html}</div>""", unsafe_allow_html=True)
 
 # ---------------------------------------------------------------- 2. validation humaine
 with t2:
@@ -215,9 +236,17 @@ with t2:
                         text=f"⏱ en attente depuis {p['age']:.0f} min · délai cible U{p['urgency']} : {p['limit']} min"
                              + (" · EN RETARD, la coordination est alertée par email" if p["late"] else ""))
             a, b = st.columns(2)
-            img = store.db.execute("SELECT image FROM reports WHERE id=?", (int(r.id),)).fetchone()
-            if img and img[0]: a.image(img[0], use_container_width=True)
-            a.caption(r.raw_text or "(pas de texte)")
+            if r.image is not None: a.image(r.image, caption="Photo originale jointe", width="stretch")
+            if r.audio is not None:
+                a.markdown(f"**Audio original** · {r.audio_name or 'fichier audio'}")
+                audio_type = mimetypes.guess_type(r.audio_name or "")[0] or "audio/wav"
+                a.audio(bytes(r.audio), format=audio_type)
+                if r.transcription_status == "failed":
+                    a.error(transcription_label(r.transcription_status, r.transcription_error))
+                else:
+                    a.caption(transcription_label(r.transcription_status, r.transcription_error))
+            a.markdown("**Transcription / message du citoyen**")
+            a.write(r.raw_text or "(pas de texte transcrit)")
             a.markdown("**Intake**"); a.json(r.intake); a.markdown("**Vérification**"); a.json(r.verif)
             b.markdown("**Actions (avec sources)**")
             if r.protocol["no_protocol_found"]: b.warning("Aucun protocole fiable trouvé : décision humaine.")
@@ -243,8 +272,10 @@ with t3:
     sv = services()
     st.markdown("".join(f'<span class="chip" style="--c:{"#2ECC71" if ok else "#FF4B3E"}">● {n} : '
                         f'{"en ligne" if ok else "hors ligne"}</span>' for n, ok in sv.items()), unsafe_allow_html=True)
-    if not sv["n8n"] or not sv["Boîte mail (Mailpit)"]:
-        st.warning("n8n ou la boîte mail est hors ligne. Lancez-les : `cd n8n` puis `docker compose up -d`.")
+    if not sv["n8n"]:
+        st.warning("n8n est hors ligne. Lancez-le localement avec `n8n start` ou consultez n8n/README.md.")
+    elif not MAILPIT_ENABLED:
+        st.info("Mailpit est désactivé. Les alertes peuvent être envoyées par le SMTP configuré dans n8n.")
 
     st.subheader("Alertes actives")
     a1, a2 = st.columns(2)
@@ -277,13 +308,13 @@ with t3:
         st.markdown('<div class="panel"><b>② Escalade des validations</b><br><span class="meta">Automatique toutes les 5 min</span><br><br>'
                     'Prévient la coordination quand une validation humaine dépasse son délai : U5 5 min, U4 10 min, '
                     'U3 30 min.</div>', unsafe_allow_html=True)
-        if st.button("⏰ Contrôler les retards maintenant", use_container_width=True):
+        if st.button("⏰ Contrôler les retards maintenant", width="stretch"):
             run_workflow("crisislens-sla", "Contrôle des retards", demo)
     with c3:
         st.markdown('<div class="panel"><b>③ Détection de pics</b><br><span class="meta">Automatique toutes les 10 min</span><br><br>'
                     'Repère un danger qui concentre beaucoup de signalements, d\'urgences ou de doublons : zone '
                     'probablement très touchée.</div>', unsafe_allow_html=True)
-        if st.button("📈 Détecter les pics maintenant", use_container_width=True):
+        if st.button("📈 Détecter les pics maintenant", width="stretch"):
             run_workflow("crisislens-surge", "Détection de pics", demo)
 
     st.subheader("Journal des alertes envoyées")
@@ -300,7 +331,7 @@ with t3:
                 rows.append({"Heure": when(m["Created"]), "Type": n,
                              "Destinataire": ", ".join(x["Address"] for x in m["To"]), "Objet": m["Subject"], "_id": m["ID"]})
         if rows:
-            st.dataframe(pd.DataFrame(rows).drop(columns="_id"), use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(rows).drop(columns="_id"), width="stretch", hide_index=True)
             st.caption("Contenu des 5 derniers emails :")
             for r_ in rows[:5]:
                 with st.expander(f'{r_["Heure"]} · {r_["Type"]} · {r_["Objet"][:80]}'):
@@ -316,9 +347,9 @@ with t4:
     if len(df):
         c1, c2 = st.columns(2)
         c1.plotly_chart(px.histogram(df, x="urgency", color="team", template="plotly_dark",
-                                     title="Urgence par équipe"), use_container_width=True)
+                                     title="Urgence par équipe"), width="stretch")
         c2.plotly_chart(px.pie(df, names="hazard", template="plotly_dark", title="Types de catastrophe"),
-                        use_container_width=True)
+                        width="stretch")
     if st.button("Générer le rapport de situation"):
         try: st.write(requests.get(f"{API}/sitrep", params={"hours": 6}, timeout=300).json()["report"])
         except Exception as e: st.error(f"API injoignable : {e}")
@@ -355,6 +386,17 @@ with t5:
                 st.markdown(f"""<div class="card" style="--c:{COL[d['urgency']]}"><span class="badge">U{d['urgency']} ·
                 {LAB[d['urgency']]}</span><b>{d['team'].upper()}</b> · signalement #{j['id']} · statut : {j['status']}<br>
                 {i['summary_fr']}</div>""", unsafe_allow_html=True)
+                if aud:
+                    status = j.get("transcription_status", "unknown")
+                    if status == "completed":
+                        st.success("✅ Audio enregistré et transcription terminée.")
+                    elif status == "failed":
+                        st.error(f"Audio enregistré, mais transcription échouée : {j.get('transcription_error') or 'erreur inconnue'}")
+                    else:
+                        st.info(f"État de transcription : {status}")
+                    if j.get("transcript"):
+                        st.markdown("**Texte transcrit envoyé au triage**")
+                        st.write(j["transcript"])
                 if j.get("duplicate"): st.info("Doublon détecté : aucune alerte envoyée, il compte dans la détection de pics.")
                 if via_n8n and not j.get("duplicate"):
                     found = []
